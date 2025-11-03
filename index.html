@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tebak Kana Cepat – 2 Pemain (Mobile)</title>
+  <style>
+    :root{
+      --accent:#0ea5e9; --bg:#f8fafc; --text:#111827;
+      --ok:#22c55e; --bad:#ef4444; --card:#ffffff;
+      --muted:#6b7280; --line:#e5e7eb;
+    }
+    *{box-sizing:border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif}
+    html,body{height:100%;}
+    body{
+      margin:0; background:var(--bg); color:var(--text);
+      display:flex; flex-direction:column; min-height:100vh;
+      /* overflow: hidden; */ /* Mencegah scroll saat menuaktif */
+    }
+
+    /* --- PERUBAHAN: Tampilan Menu --- */
+    /* --- PERUBAHAN: Menu Mode Player & Menu Mode Kana --- */
+    #playerModeScreen,
+    #menuScreen {
+      display: flex; /* PlayerModeScreen ditampilkan by default */
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      flex: 1;
+      height: 100%;
+      gap: 1.5rem;
+    }
+    
+    #menuScreen {
+      display: none; /* Menu Kana disembunyikan by default */
+    }
+
+    .menu-title {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .menu-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      width: 100%;
+      max-width: 300px;
+    }
+    .menu-btn {
+      border:0; background:var(--accent); color:#fff; padding: 1rem;
+      border-radius:1rem; font-size:1.25rem; box-shadow:0 4px 12px rgba(14,165,233,.3);
+      cursor:pointer;
+      font-weight: 600;
+      transition: transform .1s ease;
+    }
+    .menu-btn:active { transform: scale(0.98); }
+    .menu-btn.kanji { background: #f59e0b; box-shadow:0 4px 12px rgba(245,158,11,.3); }
+    .menu-btn.katakana { background: #10b981; box-shadow:0 4px 12px rgba(16,185,129,.3); }
+    
+    /* Tombol kembali di Menu Kana */
+    .menu-back-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1rem;
+      cursor: pointer;
+      margin-top: 1rem;
+    }
+    .menu-back-btn:hover { color: var(--accent); }
+
+
+    /* --- PERUBAHAN: Kontainer Game (Awalnya tersembunyi) --- */
+    #gameScreen {
+      display: none; /* Awalnya tersembunyi */
+      flex-direction: column;
+      min-height: 100vh;
+      height: 100%;
+      position: relative; /* Diperlukan untuk modal pemenang */
+    }
+
+
+    header, footer{
+      padding:.6rem 1rem; display:flex; align-items:center; justify-content:space-between; gap:.5rem
+    }
+    .btn{
+      border:0; background:var(--accent); color:#fff; padding:.6rem .9rem;
+      border-radius:1rem; font-size:1rem; box-shadow:0 2px 8px rgba(14,165,233,.3);
+      cursor:pointer
+    }
+    .btn-ghost{background:#e6f6fe; color:#0369a1}
+    .btn:active{transform:scale(.98)}
+
+    .wrap{display:flex; flex-direction:column; gap:.6rem; height:100%; flex: 1;} /* Buat wrap mengisi sisa ruang */
+    .qwrap{display:flex; flex-direction:column; align-items:center; gap:.35rem}
+    .timer{height:8px; width:100%; background:#e5e7eb; border-radius:999px; overflow:hidden}
+    #timerBar{height:100%; width:100%; background:var(--accent); transition:width .1s linear}
+
+    .pill{font-size:.8rem; padding:.25rem .55rem; border-radius:999px; background:#eef2ff; color:#3730a3; text-transform: capitalize;}
+
+    .players{
+      display:flex; flex-direction:column; gap:.6rem; flex:1;
+    }
+
+    .player{
+      flex:1; background:var(--card); border-radius:1rem;
+      box-shadow:0 2px 10px rgba(0,0,0,.06);
+      padding:.85rem .85rem 1rem;
+      display:flex; flex-direction:column; align-items:center; gap:.55rem;
+      position:relative;
+      min-height: 0; /* Fix untuk flexbox di iOS */
+    }
+    .row{display:flex; align-items:center; justify-content:space-between; width:100%; gap:.6rem}
+    .name[contenteditable]{outline:0; border-bottom:2px dashed var(--line); padding-bottom:.1rem}
+    .score{font-weight:800; font-size:2rem}
+
+    /* --- PERUBAHAN: Style Soal (untuk Kanji + Furigana) --- */
+    .q{
+      font-size:3.8rem; line-height:1; text-align:center; margin:.2rem 0 .1rem;
+      /* Menampung furigana */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 80px; /* Beri ruang agar layout tidak "lompat" */
+    }
+    .q-furi {
+      font-size: 1.1rem;
+      font-weight: 500;
+      color: var(--muted);
+      line-height: 1.2;
+      display: none; /* Sembunyi by default */
+    }
+    .q-main {
+      line-height: 1;
+    }
+
+    .choices{
+      display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.6rem; width:100%;
+    }
+    .choice{
+      padding:1rem .8rem; border-radius:1rem; border:2px solid var(--line);
+      background:#f9fafb; font-size:1.2rem; text-align:center; user-select:none;
+      transition:transform .06s ease, background .12s ease, border-color .12s ease
+    }
+    .choice:active{transform:scale(.98)}
+    .choice.disabled{opacity:.45; pointer-events:none}
+    .choice.correct{border-color:#16a34a; background:#dcfce7}
+    .choice.wrong{border-color:#ef4444; background:#fee2e2}
+
+    .toast{
+      position:fixed; top:.75rem; left:50%; transform:translateX(-50%);
+      background:#111827; color:#fff; padding:.5rem .8rem; border-radius:.8rem;
+      font-size:.9rem; opacity:0; pointer-events:none; transition:opacity .2s ease
+    }
+    .toast.show{opacity:.92}
+
+    .flash-ok{animation:flashOk .35s}
+    .flash-bad{animation:flashBad .4s}
+    @keyframes flashOk{
+      0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}
+      100%{box-shadow:0 0 0 18px rgba(34,197,94,0)}
+    }
+    @keyframes flashBad{
+      0%,100%{transform:translateX(0)}
+      25%{transform:translateX(-8px)}
+      75%{transform:translateX(8px)}
+    }
+
+    footer{gap:.6rem; flex-wrap:wrap; font-size:.92rem}
+    footer .meta{color:var(--muted)}
+
+    /* --- PERBAIKAN BUG VISUAL: Modal (transisi opacity) --- */
+    .wrong-modal{
+      position:absolute; 
+      inset:0; 
+      display:flex; /* Selalu flex */
+      align-items:center; 
+      justify-content:center; 
+      background:rgba(17,24,39,.65);
+      /* Sembunyikan dengan opacity & visibility untuk transisi yg mulus */
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.1s ease;
+      z-index: 50; /* Z-index untuk modal di dalam panel */
+    }
+    .wrong-modal .box{background:#ffffff; color:var(--text); padding:1rem 1.2rem; border-radius:1rem; font-size:1.1rem; box-shadow:0 6px 18px rgba(0,0,0,.18); border:2px solid var(--line); text-align: center;}
+    .wrong-modal.show{
+      opacity: 1;
+      visibility: visible;
+    }
+    
+    /* --- PERUBAHAN: MODAL PEMENANG (full screen) --- */
+    .screen-modal {
+      position:absolute; /* Relatif ke #gameScreen */
+      inset:0; 
+      display:flex;
+      align-items:center; 
+      justify-content:center; 
+      background:rgba(17,24,39,.75);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s ease;
+      z-index: 100; /* Di atas segalanya */
+    }
+    .screen-modal .box{background:#ffffff; color:var(--text); padding:1.25rem 1.5rem; border-radius:1rem; font-size:1.1rem; box-shadow:0 6px 18px rgba(0,0,0,.18); border:2px solid var(--line); text-align: center; max-width: 300px; width: 90%;}
+    
+    .screen-modal.show{
+      opacity: 1;
+      visibility: visible;
+    }
+    
+    .wrong-title{font-weight:700; margin-bottom:.25rem; text-align:center}
+    .wrong-sub{opacity:.85; text-align:center}
+    .wrong-meaning {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-top: .5rem;
+      display: none; /* Sembunyi by default */
+    }
+
+    /* Player 2 di ATAS dan seluruh panel DIPUTAR 180deg */
+    #p2{ transform: rotate(180deg); transform-origin:center center; }
+
+    /* --- PERUBAHAN: Sembunyikan P2 dalam mode SOLO --- */
+    #gameScreen[data-game-mode="solo"] #p2 {
+      display: none;
+    }
+    /* Sembunyikan juga nama P2 di header game (walau panel P2 sdh hilang) */
+    #gameScreen[data-game-mode="solo"] #p2Name {
+      display: none;
+    }
+
+    @media (min-width: 880px){
+      .players{flex-direction:column}
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================================== -->
+  <!--           PERUBAHAN: MENU PLAYER         -->
+  <!-- ======================================== -->
+  <div id="playerModeScreen">
+    <div class="menu-title">Pilih Mode Bermain</div>
+    <div class="menu-buttons">
+      <button id="btnSolo" class="menu-btn">Solo Player</button>
+      <button id="btnDuo" class="menu-btn katakana">Duo Player</button>
+    </div>
+  </div>
+
+
+  <!-- ======================================== -->
+  <!--           PERUBAHAN: MENU KANA           -->
+  <!-- ======================================== -->
+  <div id="menuScreen">
+    <div class="menu-title">Pilih Mode</div>
+    <div class="menu-buttons">
+      <button id="btnHiragana" class="menu-btn hiragana">Hiragana</button>
+      <button id="btnKatakana" class="menu-btn katakana">Katakana</button>
+      <button id="btnKanji" class="menu-btn kanji">Kanji (Kata)</button>
+    </div>
+    <!-- Tombol Kembali BARU -->
+    <button id="menuBtnBackToPlayerMode" class="menu-back-btn">Kembali ke Pilihan Player</button>
+  </div>
+
+  <!-- ======================================== -->
+  <!--        PERUBAHAN: LAYAR GAME (Div baru)  -->
+  <!-- ======================================== -->
+  <!-- PERUBAHAN: Menambahkan data-game-mode -->
+  <div id="gameScreen" data-game-mode="duo">
+    <header>
+      <!-- PERUBAHAN: Tombol Kembali -->
+      <button id="menuBtn" class="btn btn-ghost" aria-label="Kembali ke Menu">Kembali</button>
+      
+      <div class="row" style="justify-content:flex-end; gap:.5rem;">
+        <button id="muteBtn" class="btn btn-ghost" aria-label="Mute">🔊</button>
+        <button id="resetBtn" class="btn" aria-label="Reset">🔄 Reset</button>
+      </div>
+    </header>
+
+    <div class="wrap">
+      <div class="players">
+        <!-- PLAYER 2 DI ATAS (dibalik 180deg) -->
+        <section id="p2" class="player" aria-label="Panel Player 2 (atas)">
+          <div class="row">
+            <div class="name" id="p2Name" contenteditable="true" role="textbox" aria-label="Nama Player 2">Player 2</div>
+            <div class="score" id="p2Score">0</div>
+          </div>
+          <!-- PERUBAHAN: Struktur Soal (Main + Furigana) -->
+          <div class="q" id="p2Q" aria-live="polite">
+            <span class="q-furi" id="p2Q_furi"></span>
+            <span class="q-main" id="p2Q_main">あ</span>
+          </div>
+          <div class="choices" id="p2Choices" aria-label="Pilihan jawaban Player 2"></div>
+          <!-- PERUBAHAN: Modal (Info Arti) -->
+          <div id="p2Wrong" class="wrong-modal" aria-hidden="true">
+            <div class="box">
+              <div class="wrong-title">Jawaban Benar</div>
+              <div class="wrong-sub"><span id="p2WrongText">—</span></div>
+              <div class="wrong-meaning"><span id="p2WrongMeaning"></span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Timer di tengah -->
+        <div class="qwrap" aria-hidden="false">
+          <div class="timer" aria-hidden="true"><div id="timerBar"></div></div>
+          <!-- PERUBAHAN: maxPill akan diisi oleh JS -->
+          <div class="pill" id="modePill">Mode: <span id="modeText"></span> • Poin Maks: <span id="maxPill">25</span></div>
+        </div>
+
+        <!-- PLAYER 1 DI BAWAH (normal) -->
+        <section id="p1" class="player" aria-label="Panel Player 1 (bawah)">
+          <div class="row">
+            <div class="name" id="p1Name" contenteditable="true" role="textbox" aria-label="Nama Player 1">Player 1</div>
+            <div class="score" id="p1Score">0</div>
+          </div>
+          <!-- PERUBAHAN: Struktur Soal (Main + Furigana) -->
+          <div class="q" id="p1Q" aria-live="polite">
+            <span class="q-furi" id="p1Q_furi"></span>
+            <span class="q-main" id="p1Q_main">あ</span>
+          </div>
+          <div class="choices" id="p1Choices" aria-label="Pilihan jawaban Player 1"></div>
+          <!-- PERUBAHAN: Modal (Info Arti) -->
+          <div id="p1Wrong" class="wrong-modal" aria-hidden="true">
+            <div class="box">
+              <div class="wrong-title">Jawaban Benar</div>
+              <div class="wrong-sub"><span id="p1WrongText">—</span></div>
+              <div class="wrong-meaning"><span id="p1WrongMeaning"></span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer>
+      <span id="roundInfo">Ronde 1</span>
+      <span class="meta">•</span>
+      <span id="hintInfo" class="meta">Ketuk jawaban. Benar → lanjut otomatis.</span>
+    </footer>
+    
+    <!-- ======================================== -->
+    <!--           PERUBAHAN: MODAL PEMENANG      -->
+    <!-- ======================================== -->
+    <div id="winnerModal" class="screen-modal" aria-hidden="true">
+      <div class="box">
+        <div id="winnerTitle" class="wrong-title" style="font-size: 1.5rem; color: var(--accent);">Player 1 Menang!</div>
+        <div id="winnerInfo" class="wrong-sub" style="margin-bottom: 1.25rem;">Skor akhir: 25 - 5</div>
+        <button id="winnerBtn" class="menu-btn" style="font-size: 1.1rem; padding: 0.8rem 1.2rem;">Main Lagi</button>
+      </div>
+    </div>
+    <!-- --- AKHIR PERUBAHAN HTML --- -->
+
+  </div> <!-- Akhir dari #gameScreen -->
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /*** === SETTINGS (Default) === ***/
+    // PERUBAHAN: Dihapus, akan diatur oleh JS
+    // const MAX_POINTS = 10; 
+    const TIME_PER_ROUND  = 10;   // detik
+    const POINT_CORRECT   = 1;
+    const POINT_WRONG     = -1;
+    const ALLOW_NEGATIVE  = false;
+
+    /*** === PERUBAHAN 1: DATA POOL (Format Array List) === ***/
+    // k = kana/kanji, r = romaji
+    const poolHiragana = [
+      { k: "あ", r: "a" }, { k: "い", r: "i" }, { k: "う", r: "u" }, { k: "え", r: "e" }, { k: "お", r: "o" },
+      { k: "か", r: "ka" }, { k: "き", r: "ki" }, { k: "く", r: "ku" }, { k: "け", r: "ke" }, { k: "こ", r: "ko" },
+      { k: "さ", r: "sa" }, { k: "し", r: "shi" }, { k: "す", r: "su" }, { k: "せ", r: "se" }, { k: "そ", r: "so" },
+      { k: "た", r: "ta" }, { k: "ち", r: "chi" }, { k: "つ", r: "tsu" }, { k: "て", r: "te" }, { k: "と", r: "to" },
+      { k: "な", r: "na" }, { k: "に", r: "ni" }, { k: "ぬ", r: "nu" }, { k: "ね", r: "ne" }, { k: "の", r: "no" },
+      { k: "は", r: "ha" }, { k: "ひ", r: "hi" }, { k: "ふ", r: "fu" }, { k: "へ", r: "he" }, { k: "ほ", r: "ho" },
+      { k: "ま", r: "ma" }, { k: "み", r: "mi" }, { k: "む", r: "mu" }, { k: "め", r: "me" }, { k: "も", r: "mo" },
+      { k: "や", r: "ya" }, { k: "ゆ", r: "yu" }, { k: "よ", r: "yo" },
+      { k: "ら", r: "ra" }, { k: "り", r: "ri" }, { k: "る", r: "ru" }, { k: "れ", r: "re" }, { k: "ろ", r: "ro" },
+      { k: "わ", r: "wa" }, { k: "を", r: "wo" }, { k: "ん", r: "n" },
+      { k: "が", r: "ga" }, { k: "ぎ", r: "gi" }, { k: "ぐ", r: "gu" }, { k: "げ", r: "ge" }, { k: "ご", r: "go" },
+      { k: "ざ", r: "za" }, { k: "じ", r: "ji" }, { k: "ず", r: "zu" }, { k: "ぜ", r: "ze" }, { k: "ぞ", r: "zo" },
+      { k: "だ", r: "da" }, { k: "ぢ", r: "ji" }, { k: "づ", r: "zu" }, { k: "で", r: "de" }, { k: "ど", r: "do" },
+      { k: "ば", r: "ba" }, { k: "び", r: "bi" }, { k: "ぶ", r: "bu" }, { k: "べ", r: "be" }, { k: "ぼ", r: "bo" },
+      { k: "ぱ", r: "pa" }, { k: "ぴ", r: "pi" }, { k: "ぷ", r: "pu" }, { k: "ぺ", r: "pe" }, { k: "ぽ", r: "po" }
+    ];
+    
+    // k = kana/kanji, r = romaji
+    const poolKatakana = [
+      { k: "ア", r: "a" }, { k: "イ", r: "i" }, { k: "ウ", r: "u" }, { k: "エ", r: "e" }, { k: "オ", r: "o" },
+      { k: "カ", r: "ka" }, { k: "キ", r: "ki" }, { k: "ク", r: "ku" }, { k: "ケ", r: "ke" }, { k: "コ", r: "ko" },
+      { k: "サ", r: "sa" }, { k: "シ", r: "shi" }, { k: "ス", r: "su" }, { k: "セ", r: "se" }, { k: "ソ", r: "so" },
+      { k: "タ", r: "ta" }, { k: "チ", r: "chi" }, { k: "ツ", r: "tsu" }, { k: "テ", r: "te" }, { k: "ト", r: "to" },
+      { k: "ナ", r: "na" }, { k: "ニ", r: "ni" }, { k: "ヌ", r: "nu" }, { k: "ネ", r: "ne" }, { k: "ノ", r: "no" },
+      { k: "ハ", r: "ha" }, { k: "ヒ", r: "hi" }, { k: "フ", r: "fu" }, { k: "ヘ", r: "he" }, { k: "ホ", r: "ho" },
+      { k: "マ", r: "ma" }, { k: "ミ", r: "mi" }, { k: "ム", r: "mu" }, { k: "メ", r: "me" }, { k: "モ", r: "mo" },
+      { k: "ヤ", r: "ya" }, { k: "ユ", r: "yu" }, { k: "ヨ", r: "yo" },
+      { k: "ラ", r: "ra" }, { k: "リ", r: "ri" }, { k: "ル", r: "ru" }, { k: "レ", r: "re" }, { k: "ロ", r: "ro" },
+      { k: "ワ", r: "wa" }, { k: "ヲ", r: "wo" }, { k: "ン", r: "n" },
+      { k: "ガ", r: "ga" }, { k: "ギ", r: "gi" }, { k: "グ", r: "gu" }, { k: "ゲ", r: "ge" }, { k: "ゴ", r: "go" },
+      { k: "ザ", r: "za" }, { k: "ジ", r: "ji" }, { k: "ズ", r: "zu" }, { k: "ゼ", r: "ze" }, { k: "ゾ", r: "zo" },
+      { k: "ダ", r: "da" }, { k: "ヂ", r: "ji" }, { k: "ヅ", r: "zu" }, { k: "デ", r: "de" }, { k: "ド", r: "do" },
+      { k: "バ", r: "ba" }, { k: "ビ", r: "bi" }, { k: "ブ", r: "bu" }, { k: "ベ", r: "be" }, { k: "ボ", r: "bo" },
+      { k: "パ", r: "pa" }, { k: "ピ", r: "pi" }, { k: "プ", r: "pu" }, { k: "ペ", r: "pe" }, { k: "ポ", r: "po" }
+    ];
+    
+      // Mode Kanji: k = kanji, h = hiragana (furigana), r = romaji, m = meaning (arti)
+const poolKanji = [
+  { k: "花", h: "はな", r: "hana", m: "Bunga" },
+  { k: "犬", h: "いぬ", r: "inu", m: "Anjing" },
+  { k: "猫", h: "ねこ", r: "neko", m: "Kucing" },
+  { k: "日", h: "ひ", r: "hi", m: "Hari / Matahari" },
+  { k: "本", h: "ほん", r: "hon", m: "Buku" },
+  { k: "水", h: "みず", r: "mizu", m: "Air" },
+  { k: "火", h: "ひ", r: "hi", m: "Api" },
+  { k: "木", h: "き", r: "ki", m: "Pohon" },
+  { k: "山", h: "やま", r: "yama", m: "Gunung" },
+  { k: "川", h: "かわ", r: "kawa", m: "Sungai" },
+  { k: "空", h: "そら", r: "sora", m: "Langit" },
+  { k: "海", h: "うみ", r: "umi", m: "Laut" },
+  { k: "雨", h: "あめ", r: "ame", m: "Hujan" },
+  { k: "雪", h: "ゆき", r: "yuki", m: "Salju" },
+  { k: "風", h: "かぜ", r: "kaze", m: "Angin" },
+  { k: "花火", h: "はなび", r: "hanabi", m: "Kembang api" },
+  { k: "人", h: "ひと", r: "hito", m: "Orang" },
+  { k: "男", h: "おとこ", r: "otoko", m: "Laki-laki" },
+  { k: "女", h: "おんな", r: "onna", m: "Perempuan" },
+  { k: "子供", h: "こども", r: "kodomo", m: "Anak" },
+  { k: "友達", h: "ともだち", r: "tomodachi", m: "Teman" },
+  { k: "家族", h: "かぞく", r: "kazoku", m: "Keluarga" },
+  { k: "父", h: "ちち", r: "chichi", m: "Ayah" },
+  { k: "母", h: "はは", r: "haha", m: "Ibu" },
+  { k: "兄", h: "あに", r: "ani", m: "Kakak laki-laki" },
+  { k: "姉", h: "あね", r: "ane", m: "Kakak perempuan" },
+  { k: "弟", h: "おとうと", r: "otouto", m: "Adik laki-laki" },
+  { k: "妹", h: "いもうと", r: "imouto", m: "Adik perempuan" },
+  { k: "友", h: "とも", r: "tomo", m: "Sahabat" },
+  { k: "先生", h: "せんせい", r: "sensei", m: "Guru" },
+  { k: "学生", h: "がくせい", r: "gakusei", m: "Pelajar" },
+  { k: "学校", h: "がっこう", r: "gakkou", m: "Sekolah" },
+  { k: "大学", h: "だいがく", r: "daigaku", m: "Universitas" },
+  { k: "教室", h: "きょうしつ", r: "kyoushitsu", m: "Kelas" },
+  { k: "試験", h: "しけん", r: "shiken", m: "Ujian" },
+  { k: "勉強", h: "べんきょう", r: "benkyou", m: "Belajar" },
+  { k: "読む", h: "よむ", r: "yomu", m: "Membaca" },
+  { k: "書く", h: "かく", r: "kaku", m: "Menulis" },
+  { k: "聞く", h: "きく", r: "kiku", m: "Mendengar" },
+  { k: "話す", h: "はなす", r: "hanasu", m: "Berbicara" },
+  { k: "見る", h: "みる", r: "miru", m: "Melihat" },
+  { k: "行く", h: "いく", r: "iku", m: "Pergi" },
+  { k: "来る", h: "くる", r: "kuru", m: "Datang" },
+  { k: "帰る", h: "かえる", r: "kaeru", m: "Pulang" },
+  { k: "食べる", h: "たべる", r: "taberu", m: "Makan" },
+  { k: "飲む", h: "のむ", r: "nomu", m: "Minum" },
+  { k: "買う", h: "かう", r: "kau", m: "Membeli" },
+  { k: "売る", h: "うる", r: "uru", m: "Menjual" },
+  { k: "作る", h: "つくる", r: "tsukuru", m: "Membuat" },
+  { k: "使う", h: "つかう", r: "tsukau", m: "Menggunakan" },
+  { k: "開ける", h: "あける", r: "akeru", m: "Membuka" },
+  { k: "閉める", h: "しめる", r: "shimeru", m: "Menutup" },
+  { k: "走る", h: "はしる", r: "hashiru", m: "Berlari" },
+  { k: "歩く", h: "あるく", r: "aruku", m: "Berjalan" },
+  { k: "寝る", h: "ねる", r: "neru", m: "Tidur" },
+  { k: "起きる", h: "おきる", r: "okiru", m: "Bangun (tidur)" },
+  { k: "働く", h: "はたらく", r: "hataraku", m: "Bekerja" },
+  { k: "遊ぶ", h: "あそぶ", r: "asobu", m: "Bermain" },
+  { k: "泳ぐ", h: "およぐ", r: "oyogu", m: "Berenang" },
+  { k: "走る", h: "はしる", r: "hashiru", m: "Berlari" },
+  { k: "立つ", h: "たつ", r: "tatsu", m: "Berdiri" },
+  { k: "座る", h: "すわる", r: "suwaru", m: "Duduk" },
+  { k: "住む", h: "すむ", r: "sumu", m: "Tinggal" },
+  { k: "知る", h: "しる", r: "shiru", m: "Mengetahui" },
+  { k: "考える", h: "かんがえる", r: "kangaeru", m: "Berpikir" },
+  { k: "分かる", h: "わかる", r: "wakaru", m: "Mengerti" },
+  { k: "好き", h: "すき", r: "suki", m: "Suka" },
+  { k: "嫌い", h: "きらい", r: "kirai", m: "Tidak suka" },
+  { k: "高い", h: "たかい", r: "takai", m: "Tinggi / Mahal" },
+  { k: "安い", h: "やすい", r: "yasui", m: "Murah" },
+  { k: "大きい", h: "おおきい", r: "ookii", m: "Besar" },
+  { k: "小さい", h: "ちいさい", r: "chiisai", m: "Kecil" },
+  { k: "新しい", h: "あたらしい", r: "atarashii", m: "Baru" },
+  { k: "古い", h: "ふるい", r: "furui", m: "Lama" },
+  { k: "楽しい", h: "たのしい", r: "tanoshii", m: "Menyenangkan" },
+  { k: "悲しい", h: "かなしい", r: "kanashii", m: "Sedih" },
+  { k: "暑い", h: "あつい", r: "atsui", m: "Panas (cuaca)" },
+  { k: "寒い", h: "さむい", r: "samui", m: "Dingin (cuaca)" },
+  { k: "忙しい", h: "いそがしい", r: "isogashii", m: "Sibuk" },
+  { k: "静か", h: "しずか", r: "shizuka", m: "Tenang" },
+  { k: "有名", h: "ゆうめい", r: "yuumei", m: "Terkenal" },
+  { k: "便利", h: "べんり", r: "benri", m: "Praktis" },
+  { k: "元気", h: "げんき", r: "genki", m: "Sehat / Semangat" },
+  { k: "好き", h: "すき", r: "suki", m: "Suka" },
+  { k: "嫌い", h: "きらい", r: "kirai", m: "Benci" },
+  { k: "黒", h: "くろ", r: "kuro", m: "Hitam" },
+  { k: "白", h: "しろ", r: "shiro", m: "Putih" },
+  { k: "赤", h: "あか", r: "aka", m: "Merah" },
+  { k: "青", h: "あお", r: "ao", m: "Biru" },
+  { k: "黄", h: "き", r: "ki", m: "Kuning" },
+  { k: "緑", h: "みどり", r: "midori", m: "Hijau" },
+  { k: "茶色", h: "ちゃいろ", r: "chairo", m: "Coklat" },
+  { k: "灰色", h: "はいいろ", r: "haiiro", m: "Abu-abu" },
+  { k: "金", h: "きん", r: "kin", m: "Emas" },
+  { k: "銀", h: "ぎん", r: "gin", m: "Perak" },
+  { k: "時間", h: "じかん", r: "jikan", m: "Waktu" },
+  { k: "今", h: "いま", r: "ima", m: "Sekarang" },
+  { k: "昨日", h: "きのう", r: "kinou", m: "Kemarin" },
+  { k: "今日", h: "きょう", r: "kyou", m: "Hari ini" },
+  { k: "明日", h: "あした", r: "ashita", m: "Besok" },
+  { k: "朝", h: "あさ", r: "asa", m: "Pagi" },
+  { k: "昼", h: "ひる", r: "hiru", m: "Siang" },
+  { k: "夜", h: "よる", r: "yoru", m: "Malam" },
+  { k: "春", h: "はる", r: "haru", m: "Musim semi" },
+  { k: "夏", h: "なつ", r: "natsu", m: "Musim panas" },
+  { k: "秋", h: "あき", r: "aki", m: "Musim gugur" },
+  { k: "冬", h: "ふゆ", r: "fuyu", m: "Musim dingin" },
+    { k: "朝ご飯", h: "あさごはん", r: "asagohan", m: "Sarapan" },
+  { k: "昼ご飯", h: "ひるごはん", r: "hirugohan", m: "Makan siang" },
+  { k: "晩ご飯", h: "ばんごはん", r: "bangohan", m: "Makan malam" },
+  { k: "食べ物", h: "たべもの", r: "tabemono", m: "Makanan" },
+  { k: "飲み物", h: "のみもの", r: "nomimono", m: "Minuman" },
+  { k: "果物", h: "くだもの", r: "kudamono", m: "Buah" },
+  { k: "野菜", h: "やさい", r: "yasai", m: "Sayur" },
+  { k: "肉", h: "にく", r: "niku", m: "Daging" },
+  { k: "魚", h: "さかな", r: "sakana", m: "Ikan" },
+  { k: "米", h: "こめ", r: "kome", m: "Beras" },
+  { k: "パン", h: "ぱん", r: "pan", m: "Roti" },
+  { k: "牛乳", h: "ぎゅうにゅう", r: "gyuunyuu", m: "Susu" },
+  { k: "卵", h: "たまご", r: "tamago", m: "Telur" },
+  { k: "砂糖", h: "さとう", r: "satou", m: "Gula" },
+  { k: "塩", h: "しお", r: "shio", m: "Garam" },
+  { k: "味", h: "あじ", r: "aji", m: "Rasa" },
+  { k: "甘い", h: "あまい", r: "amai", m: "Manis" },
+  { k: "辛い", h: "からい", r: "karai", m: "Pedas" },
+  { k: "苦い", h: "にがい", r: "nigai", m: "Pahit" },
+  { k: "しょっぱい", h: "しょっぱい", r: "shoppai", m: "Asin" },
+  { k: "飲食店", h: "いんしょくてん", r: "inshokuten", m: "Restoran" },
+  { k: "料理", h: "りょうり", r: "ryouri", m: "Masakan" },
+  { k: "皿", h: "さら", r: "sara", m: "Piring" },
+  { k: "箸", h: "はし", r: "hashi", m: "Sumpit" },
+  { k: "スプーン", h: "すぷーん", r: "supuun", m: "Sendok" },
+  { k: "フォーク", h: "ふぉーく", r: "fooku", m: "Garpu" },
+  { k: "コップ", h: "こっぷ", r: "koppu", m: "Gelas" },
+  { k: "お茶", h: "おちゃ", r: "ocha", m: "Teh" },
+  { k: "紅茶", h: "こうちゃ", r: "koucha", m: "Teh hitam" },
+  { k: "コーヒー", h: "こーひー", r: "koohii", m: "Kopi" },
+  { k: "ジュース", h: "じゅーす", r: "juusu", m: "Jus" },
+  { k: "ワイン", h: "わいん", r: "wain", m: "Anggur (minuman)" },
+  { k: "ビール", h: "びーる", r: "biiru", m: "Bir" },
+  { k: "お金", h: "おかね", r: "okane", m: "Uang" },
+  { k: "財布", h: "さいふ", r: "saifu", m: "Dompet" },
+  { k: "銀行", h: "ぎんこう", r: "ginkou", m: "Bank" },
+  { k: "店", h: "みせ", r: "mise", m: "Toko" },
+  { k: "買い物", h: "かいもの", r: "kaimono", m: "Belanja" },
+  { k: "市場", h: "いちば", r: "ichiba", m: "Pasar" },
+  { k: "値段", h: "ねだん", r: "nedan", m: "Harga" },
+  { k: "高い", h: "たかい", r: "takai", m: "Mahal" },
+  { k: "安い", h: "やすい", r: "yasui", m: "Murah" },
+  { k: "支払う", h: "しはらう", r: "shiharau", m: "Membayar" },
+  { k: "買う", h: "かう", r: "kau", m: "Membeli" },
+  { k: "売る", h: "うる", r: "uru", m: "Menjual" },
+  { k: "商品", h: "しょうひん", r: "shouhin", m: "Barang dagangan" },
+  { k: "仕事", h: "しごと", r: "shigoto", m: "Pekerjaan" },
+  { k: "会社", h: "かいしゃ", r: "kaisha", m: "Perusahaan" },
+  { k: "店員", h: "てんいん", r: "tenin", m: "Pegawai toko" },
+  { k: "上司", h: "じょうし", r: "joushi", m: "Atasan" },
+  { k: "同僚", h: "どうりょう", r: "douryou", m: "Rekan kerja" },
+  { k: "部長", h: "ぶちょう", r: "buchou", m: "Kepala bagian" },
+  { k: "社長", h: "しゃちょう", r: "shachou", m: "Direktur" },
+  { k: "工場", h: "こうじょう", r: "koujou", m: "Pabrik" },
+  { k: "病院", h: "びょういん", r: "byouin", m: "Rumah sakit" },
+  { k: "医者", h: "いしゃ", r: "isha", m: "Dokter" },
+  { k: "看護師", h: "かんごし", r: "kangoshi", m: "Perawat" },
+  { k: "薬", h: "くすり", r: "kusuri", m: "Obat" },
+  { k: "病気", h: "びょうき", r: "byouki", m: "Penyakit" },
+  { k: "元気", h: "げんき", r: "genki", m: "Sehat / Semangat" },
+  { k: "痛い", h: "いたい", r: "itai", m: "Sakit" },
+  { k: "頭", h: "あたま", r: "atama", m: "Kepala" },
+  { k: "顔", h: "かお", r: "kao", m: "Wajah" },
+  { k: "目", h: "め", r: "me", m: "Mata" },
+  { k: "耳", h: "みみ", r: "mimi", m: "Telinga" },
+  { k: "口", h: "くち", r: "kuchi", m: "Mulut" },
+  { k: "歯", h: "は", r: "ha", m: "Gigi" },
+  { k: "手", h: "て", r: "te", m: "Tangan" },
+  { k: "足", h: "あし", r: "ashi", m: "Kaki" },
+  { k: "心", h: "こころ", r: "kokoro", m: "Hati / Pikiran" },
+  { k: "体", h: "からだ", r: "karada", m: "Tubuh" },
+  { k: "健康", h: "けんこう", r: "kenkou", m: "Kesehatan" },
+  { k: "薬局", h: "やっきょく", r: "yakkyoku", m: "Apotek" },
+  { k: "学校", h: "がっこう", r: "gakkou", m: "Sekolah" },
+  { k: "図書館", h: "としょかん", r: "toshokan", m: "Perpustakaan" },
+  { k: "映画館", h: "えいがかん", r: "eigakan", m: "Bioskop" },
+  { k: "公園", h: "こうえん", r: "kouen", m: "Taman" },
+  { k: "動物園", h: "どうぶつえん", r: "doubutsuen", m: "Kebun binatang" },
+  { k: "博物館", h: "はくぶつかん", r: "hakubutsukan", m: "Museum" },
+  { k: "神社", h: "じんじゃ", r: "jinja", m: "Kuil Shinto" },
+  { k: "寺", h: "てら", r: "tera", m: "Kuil Buddha" },
+  { k: "駅", h: "えき", r: "eki", m: "Stasiun" },
+  { k: "電車", h: "でんしゃ", r: "densha", m: "Kereta" },
+  { k: "バス", h: "ばす", r: "basu", m: "Bus" },
+  { k: "車", h: "くるま", r: "kuruma", m: "Mobil" },
+  { k: "自転車", h: "じてんしゃ", r: "jitensha", m: "Sepeda" },
+  { k: "飛行機", h: "ひこうき", r: "hikouki", m: "Pesawat" },
+  { k: "船", h: "ふね", r: "fune", m: "Kapal" },
+  { k: "道", h: "みち", r: "michi", m: "Jalan" },
+  { k: "信号", h: "しんごう", r: "shingou", m: "Lampu lalu lintas" },
+  { k: "橋", h: "はし", r: "hashi", m: "Jembatan" },
+  { k: "空港", h: "くうこう", r: "kuukou", m: "Bandara" },
+  { k: "港", h: "みなと", r: "minato", m: "Pelabuhan" },
+  { k: "旅行", h: "りょこう", r: "ryokou", m: "Perjalanan / Wisata" },
+  { k: "観光", h: "かんこう", r: "kankou", m: "Pariwisata" },
+  { k: "地図", h: "ちず", r: "chizu", m: "Peta" },
+  { k: "ホテル", h: "ほてる", r: "hoteru", m: "Hotel" },
+  { k: "部屋", h: "へや", r: "heya", m: "Kamar" },
+  { k: "窓", h: "まど", r: "mado", m: "Jendela" },
+  { k: "ドア", h: "どあ", r: "doa", m: "Pintu" },
+  { k: "鍵", h: "かぎ", r: "kagi", m: "Kunci" },
+  { k: "机", h: "つくえ", r: "tsukue", m: "Meja" },
+  { k: "椅子", h: "いす", r: "isu", m: "Kursi" },
+  { k: "ベッド", h: "べっど", r: "beddo", m: "Tempat tidur" },
+  { k: "服", h: "ふく", r: "fuku", m: "Pakaian" },
+  { k: "靴", h: "くつ", r: "kutsu", m: "Sepatu" },
+  { k: "帽子", h: "ぼうし", r: "boushi", m: "Topi" },
+  { k: "眼鏡", h: "めがね", r: "megane", m: "Kacamata" },
+  { k: "時計", h: "とけい", r: "tokei", m: "Jam" },
+  { k: "新聞", h: "しんぶん", r: "shinbun", m: "Koran" },
+  { k: "雑誌", h: "ざっし", r: "zasshi", m: "Majalah" },
+  { k: "手紙", h: "てがみ", r: "tegami", m: "Surat" },
+  { k: "電話", h: "でんわ", r: "denwa", m: "Telepon" },
+  { k: "携帯", h: "けいたい", r: "keitai", m: "HP / Ponsel" },
+  { k: "写真", h: "しゃしん", r: "shashin", m: "Foto" },
+  { k: "映画", h: "えいが", r: "eiga", m: "Film" },
+  { k: "音楽", h: "おんがく", r: "ongaku", m: "Musik" },
+  { k: "歌", h: "うた", r: "uta", m: "Lagu" },
+  { k: "絵", h: "え", r: "e", m: "Gambar / Lukisan" },
+  { k: "本屋", h: "ほんや", r: "honya", m: "Toko buku" },
+  { k: "映画館", h: "えいがかん", r: "eigakan", m: "Bioskop" },
+  { k: "図書館", h: "としょかん", r: "toshokan", m: "Perpustakaan" },
+  { k: "郵便局", h: "ゆうびんきょく", r: "yuubinkyoku", m: "Kantor pos" },
+  { k: "銀行", h: "ぎんこう", r: "ginkou", m: "Bank" },
+  { k: "交番", h: "こうばん", r: "kouban", m: "Pos polisi" },
+  { k: "警察", h: "けいさつ", r: "keisatsu", m: "Polisi" },
+  { k: "消防", h: "しょうぼう", r: "shoubou", m: "Pemadam kebakaran" },
+  { k: "市役所", h: "しやくしょ", r: "shiyakusho", m: "Balai kota" },
+  { k: "郵便", h: "ゆうびん", r: "yuubin", m: "Surat-menyurat / Pos" },
+    { k: "住所", h: "じゅうしょ", r: "juusho", m: "Alamat" },
+  { k: "家", h: "いえ", r: "ie", m: "Rumah" },
+  { k: "部屋", h: "へや", r: "heya", m: "Kamar" },
+  { k: "台所", h: "だいどころ", r: "daidokoro", m: "Dapur" },
+  { k: "風呂", h: "ふろ", r: "furo", m: "Kamar mandi" },
+  { k: "庭", h: "にわ", r: "niwa", m: "Taman rumah" },
+  { k: "玄関", h: "げんかん", r: "genkan", m: "Pintu masuk" },
+  { k: "天井", h: "てんじょう", r: "tenjou", m: "Langit-langit" },
+  { k: "床", h: "ゆか", r: "yuka", m: "Lantai" },
+  { k: "壁", h: "かべ", r: "kabe", m: "Dinding" },
+  { k: "屋根", h: "やね", r: "yane", m: "Atap" },
+  { k: "電気", h: "でんき", r: "denki", m: "Listrik / Lampu" },
+  { k: "窓", h: "まど", r: "mado", m: "Jendela" },
+  { k: "カーテン", h: "かーてん", r: "kaaten", m: "Gorden" },
+  { k: "テレビ", h: "てれび", r: "terebi", m: "Televisi" },
+  { k: "ラジオ", h: "らじお", r: "rajio", m: "Radio" },
+  { k: "冷蔵庫", h: "れいぞうこ", r: "reizouko", m: "Kulkas" },
+  { k: "洗濯機", h: "せんたくき", r: "sentakuki", m: "Mesin cuci" },
+  { k: "掃除", h: "そうじ", r: "souji", m: "Membersihkan" },
+  { k: "料理", h: "りょうり", r: "ryouri", m: "Memasak" },
+  { k: "皿洗い", h: "さらあらい", r: "saraarai", m: "Mencuci piring" },
+  { k: "洗う", h: "あらう", r: "arau", m: "Mencuci" },
+  { k: "干す", h: "ほす", r: "hosu", m: "Menjemur" },
+  { k: "片付ける", h: "かたづける", r: "katazukeru", m: "Merapikan" },
+  { k: "捨てる", h: "すてる", r: "suteru", m: "Membuang" },
+  { k: "掃く", h: "はく", r: "haku", m: "Menyapu" },
+  { k: "拭く", h: "ふく", r: "fuku", m: "Mengelap" },
+  { k: "住む", h: "すむ", r: "sumu", m: "Tinggal" },
+  { k: "引っ越す", h: "ひっこす", r: "hikkosu", m: "Pindah rumah" },
+  { k: "借りる", h: "かりる", r: "kariru", m: "Menyewa / Meminjam" },
+  { k: "貸す", h: "かす", r: "kasu", m: "Meminjamkan" },
+  { k: "入る", h: "はいる", r: "hairu", m: "Masuk" },
+  { k: "出る", h: "でる", r: "deru", m: "Keluar" },
+  { k: "開く", h: "あく", r: "aku", m: "Terbuka" },
+  { k: "閉まる", h: "しまる", r: "shimaru", m: "Tertutup" },
+  { k: "鍵", h: "かぎ", r: "kagi", m: "Kunci" },
+  { k: "灯り", h: "あかり", r: "akari", m: "Cahaya" },
+  { k: "机", h: "つくえ", r: "tsukue", m: "Meja" },
+  { k: "椅子", h: "いす", r: "isu", m: "Kursi" },
+  { k: "本棚", h: "ほんだな", r: "hondana", m: "Rak buku" },
+  { k: "カバン", h: "かばん", r: "kaban", m: "Tas" },
+  { k: "靴下", h: "くつした", r: "kutsushita", m: "Kaos kaki" },
+  { k: "服", h: "ふく", r: "fuku", m: "Baju" },
+  { k: "上着", h: "うわぎ", r: "uwagi", m: "Jaket" },
+  { k: "ズボン", h: "ずぼん", r: "zubon", m: "Celana" },
+  { k: "スカート", h: "すかーと", r: "sukaato", m: "Rok" },
+  { k: "帽子", h: "ぼうし", r: "boushi", m: "Topi" },
+  { k: "眼鏡", h: "めがね", r: "megane", m: "Kacamata" },
+  { k: "時計", h: "とけい", r: "tokei", m: "Jam" },
+  { k: "指輪", h: "ゆびわ", r: "yubiwa", m: "Cincin" },
+  { k: "財布", h: "さいふ", r: "saifu", m: "Dompet" },
+  { k: "鍵", h: "かぎ", r: "kagi", m: "Kunci" },
+  { k: "窓", h: "まど", r: "mado", m: "Jendela" },
+  { k: "雨", h: "あめ", r: "ame", m: "Hujan" },
+  { k: "雪", h: "ゆき", r: "yuki", m: "Salju" },
+  { k: "雷", h: "かみなり", r: "kaminari", m: "Petir" },
+  { k: "雲", h: "くも", r: "kumo", m: "Awan" },
+  { k: "星", h: "ほし", r: "hoshi", m: "Bintang" },
+  { k: "月", h: "つき", r: "tsuki", m: "Bulan (langit)" },
+  { k: "太陽", h: "たいよう", r: "taiyou", m: "Matahari" },
+  { k: "空", h: "そら", r: "sora", m: "Langit" },
+  { k: "山", h: "やま", r: "yama", m: "Gunung" },
+  { k: "川", h: "かわ", r: "kawa", m: "Sungai" },
+  { k: "森", h: "もり", r: "mori", m: "Hutan" },
+  { k: "林", h: "はやし", r: "hayashi", m: "Rimbun pohon" },
+  { k: "花", h: "はな", r: "hana", m: "Bunga" },
+  { k: "草", h: "くさ", r: "kusa", m: "Rumput" },
+  { k: "石", h: "いし", r: "ishi", m: "Batu" },
+  { k: "土", h: "つち", r: "tsuchi", m: "Tanah" },
+  { k: "火山", h: "かざん", r: "kazan", m: "Gunung berapi" },
+  { k: "海", h: "うみ", r: "umi", m: "Laut" },
+  { k: "湖", h: "みずうみ", r: "mizuumi", m: "Danau" },
+  { k: "池", h: "いけ", r: "ike", m: "Kolam" },
+  { k: "島", h: "しま", r: "shima", m: "Pulau" },
+  { k: "世界", h: "せかい", r: "sekai", m: "Dunia" },
+  { k: "国", h: "くに", r: "kuni", m: "Negara" },
+  { k: "日本", h: "にほん", r: "nihon", m: "Jepang" },
+  { k: "東京", h: "とうきょう", r: "toukyou", m: "Tokyo" },
+  { k: "大阪", h: "おおさか", r: "oosaka", m: "Osaka" },
+  { k: "京都", h: "きょうと", r: "kyouto", m: "Kyoto" },
+  { k: "北海道", h: "ほっかいどう", r: "hokkaidou", m: "Hokkaido" },
+  { k: "沖縄", h: "おきなわ", r: "okinawa", m: "Okinawa" },
+  { k: "町", h: "まち", r: "machi", m: "Kota kecil" },
+  { k: "村", h: "むら", r: "mura", m: "Desa" },
+  { k: "都市", h: "とし", r: "toshi", m: "Kota" },
+  { k: "道路", h: "どうろ", r: "douro", m: "Jalan raya" },
+  { k: "建物", h: "たてもの", r: "tatemono", m: "Bangunan" },
+  { k: "店", h: "みせ", r: "mise", m: "Toko" },
+  { k: "銀行", h: "ぎんこう", r: "ginkou", m: "Bank" },
+  { k: "病院", h: "びょういん", r: "byouin", m: "Rumah sakit" },
+  { k: "学校", h: "がっこう", r: "gakkou", m: "Sekolah" },
+  { k: "公園", h: "こうえん", r: "kouen", m: "Taman" },
+  { k: "駅", h: "えき", r: "eki", m: "Stasiun" },
+  { k: "図書館", h: "としょかん", r: "toshokan", m: "Perpustakaan" },
+  { k: "映画館", h: "えいがかん", r: "eigakan", m: "Bioskop" },
+  { k: "レストラン", h: "れすとらん", r: "resutoran", m: "Restoran" },
+  { k: "ホテル", h: "ほてる", r: "hoteru", m: "Hotel" },
+  { k: "空港", h: "くうこう", r: "kuukou", m: "Bandara" },
+  { k: "港", h: "みなと", r: "minato", m: "Pelabuhan" },
+  { k: "神社", h: "じんじゃ", r: "jinja", m: "Kuil Shinto" },
+  { k: "寺", h: "てら", r: "tera", m: "Kuil Buddha" },
+  { k: "花屋", h: "はなや", r: "hanaya", m: "Toko bunga" },
+  { k: "魚屋", h: "さかなや", r: "sakanaya", m: "Toko ikan" },
+  { k: "八百屋", h: "やおや", r: "yaoya", m: "Toko sayur" },
+  { k: "肉屋", h: "にくや", r: "nikuya", m: "Toko daging" },
+  { k: "パン屋", h: "ぱんや", r: "panya", m: "Toko roti" },
+  { k: "本屋", h: "ほんや", r: "honya", m: "Toko buku" },
+  { k: "郵便局", h: "ゆうびんきょく", r: "yuubinkyoku", m: "Kantor pos" },
+  { k: "交番", h: "こうばん", r: "kouban", m: "Pos polisi" },
+  { k: "市役所", h: "しやくしょ", r: "shiyakusho", m: "Balai kota" },
+  { k: "図書館員", h: "としょかんいん", r: "toshokanin", m: "Pustakawan" },
+  { k: "郵便屋", h: "ゆうびんや", r: "yuubinya", m: "Tukang pos" },
+  { k: "警察官", h: "けいさつかん", r: "keisatsukan", m: "Polisi" },
+  { k: "消防士", h: "しょうぼうし", r: "shouboushi", m: "Pemadam kebakaran" },
+  { k: "医者", h: "いしゃ", r: "isha", m: "Dokter" },
+  { k: "看護師", h: "かんごし", r: "kangoshi", m: "Perawat" },
+  { k: "教師", h: "きょうし", r: "kyoushi", m: "Guru" },
+  { k: "学生", h: "がくせい", r: "gakusei", m: "Pelajar" },
+  { k: "会社員", h: "かいしゃいん", r: "kaishain", m: "Karyawan" },
+  { k: "店員", h: "てんいん", r: "tenin", m: "Pegawai toko" },
+  { k: "運転手", h: "うんてんしゅ", r: "untenshu", m: "Sopir" },
+  { k: "農家", h: "のうか", r: "nouka", m: "Petani" },
+  { k: "漁師", h: "りょうし", r: "ryoushi", m: "Nelayan" },
+  { k: "大工", h: "だいく", r: "daiku", m: "Tukang kayu" },
+  { k: "美容師", h: "びようし", r: "biyoushi", m: "Penata rambut" },
+  { k: "歌手", h: "かしゅ", r: "kashu", m: "Penyanyi" },
+  { k: "俳優", h: "はいゆう", r: "haiyuu", m: "Aktor" },
+  { k: "作家", h: "さっか", r: "sakka", m: "Penulis" },
+  { k: "記者", h: "きしゃ", r: "kisha", m: "Wartawan" },
+  { k: "医学生", h: "いがくせい", r: "igakusei", m: "Mahasiswa kedokteran" }
+
+];
+    // --- PERUBAHAN: Hapus masterRomajiList ---
+    // const masterRomajiList = [...new Set([
+    //   ...poolHiragana.map(item => item.r),
+    //   ...poolKatakana.map(item => item.r),
+    //   ...poolKanji.map(item => item.r)
+    // ])];
+    
+    // --- PERUBAHAN: Buat pool romaji khusus untuk SETIAP mode ---
+    const hiraganaRomajiPool = poolHiragana.map(item => item.r);
+    const katakanaRomajiPool = poolKatakana.map(item => item.r);
+    const kanjiRomajiPool = poolKanji.map(item => item.r);
+    /* --- AKHIR PERUBAHAN 1 --- */
+
+
+    /*** === STATE === ***/
+    let scores = { p1:0, p2:0 };
+    let round = 1;
+    let timeLeft = TIME_PER_ROUND;
+    let timer = null;
+    let current = null; // { kana, romaji, options: [], meaning?, furigana? }
+    let lockedPlayers = { p1:false, p2:false }; // PERUBAHAN: Sekarang melacak siapa yg sudah salah
+    let muted = false;
+    let roundEnding = false;
+    
+    let currentMode = "hiragana"; // default
+    let currentPool = []; // akan diisi saat game start
+    
+    // --- PERUBAHAN: State Mode Game ---
+    let GAME_MODE = 'duo'; // 'solo' atau 'duo'
+    let CURRENT_MAX_POINTS = 25; // 25 untuk Duo, Infinity untuk Solo
+
+    /*** === ELEMENTS === ***/
+    // --- PERUBAHAN: Elemen Menu Baru ---
+    const playerModeScreen = document.getElementById('playerModeScreen');
+    const btnSolo = document.getElementById('btnSolo');
+    const btnDuo = document.getElementById('btnDuo');
+    const menuBtnBackToPlayerMode = document.getElementById('menuBtnBackToPlayerMode');
+    
+    const menuScreen = document.getElementById('menuScreen');
+    const gameScreen = document.getElementById('gameScreen');
+    const btnHiragana = document.getElementById('btnHiragana');
+    const btnKatakana = document.getElementById('btnKatakana');
+    const btnKanji = document.getElementById('btnKanji');
+    const menuBtn = document.getElementById('menuBtn'); 
+    const timerBar  = document.getElementById('timerBar');
+    const p1Q_main  = document.getElementById('p1Q_main');
+    const p2Q_main  = document.getElementById('p2Q_main');
+    const p1Q_furi  = document.getElementById('p1Q_furi');
+    const p2Q_furi  = document.getElementById('p2Q_furi');
+    const p1Choices = document.getElementById('p1Choices');
+    const p2Choices = document.getElementById('p2Choices');
+    const p1ScoreEl = document.getElementById('p1Score');
+    const p2ScoreEl = document.getElementById('p2Score');
+    const p1El      = document.getElementById('p1');
+    const p2El      = document.getElementById('p2');
+    const p2NameEl  = document.getElementById('p2Name'); // ambil P2 Name
+    const resetBtn  = document.getElementById('resetBtn');
+    const muteBtn   = document.getElementById('muteBtn');
+    const roundInfo = document.getElementById('roundInfo');
+    const toast     = document.getElementById('toast');
+    const maxPill   = document.getElementById('maxPill');
+    const modeText  = document.getElementById('modeText');
+    const p1Wrong   = document.getElementById('p1Wrong');
+    const p2Wrong   = document.getElementById('p2Wrong');
+    const p1WrongText = document.getElementById('p1WrongText');
+    const p2WrongText = document.getElementById('p2WrongText');
+    const p1WrongMeaning = document.getElementById('p1WrongMeaning');
+    const p2WrongMeaning = document.getElementById('p2WrongMeaning');
+
+    // --- PERUBAHAN JS: Ambil elemen modal pemenang ---
+    const winnerModal = document.getElementById('winnerModal');
+    const winnerTitle = document.getElementById('winnerTitle');
+    const winnerInfo = document.getElementById('winnerInfo');
+    const winnerBtn = document.getElementById('winnerBtn');
+
+    // maxPill.textContent = MAX_POINTS; // Dihapus, di-set di startGame
+
+    /*** === HELPERS === ***/
+    function randInt(n){ return Math.floor(Math.random()*n); }
+    // --- PERBAIKAN ERROR ---
+    function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=randInt(i+1); [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+    // --- PERUBAHAN BARU: Terima argumen romajiPool ---
+    function sampleFour(correctRomaji, romajiPool){
+      // Gunakan romajiPool yg dikirim
+      const others = romajiPool.filter(r=>r!==correctRomaji);
+      const picks = new Set();
+      // Tambahkan cek 'picks.size < others.length' untuk mencegah infinite loop jika pool-nya kecil
+      while(picks.size<3 && picks.size < others.length) {
+        picks.add(others[randInt(others.length)]);
+      }
+      const arr = [correctRomaji, ...picks];
+      return shuffle(arr);
+    }
+
+    function smallToast(msg){
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(()=>toast.classList.remove('show'), 850);
+    }
+
+    function play(type){
+      if(muted) return;
+      const okSnd = "data:audio/wav;base64,UklGRlIAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAA//8/f/z/PX/8/z5//P8+f/z/Pn/8/z1/AAAAAAAAAEB/";
+      const badSnd = "data:audio/wav;base64,UklGRlIAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAA//8/f/z/PX/8/z5//P8+f/z/Pn/8/z1/AAAAAAAAAEB/";
+      const a = new Audio(type==='ok'? okSnd : badSnd);
+      a.play().catch(e => {}); 
+    }
+
+    function renderChoices(container, player){
+      container.innerHTML = '';
+      current.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'choice';
+        btn.textContent = opt;
+        btn.onclick = ()=> onChoose(player, btn, opt);
+        container.appendChild(btn);
+      });
+    }
+
+    // PERUBAHAN: Fungsi 'setChoicesDisabled' sekarang bisa mengunci 1 pemain
+    function setChoicesDisabled(player, yes){
+      // Jika 'player' adalah 'p1' or 'p2', kunci pemain itu saja
+      if (player === 'p1' || player === 'p2') {
+         // Jika mode solo, jangan lakukan apa-apa untuk p2
+         if (GAME_MODE === 'solo' && player === 'p2') return;
+         
+         const container = player==='p1'? p1Choices : p2Choices;
+         container.querySelectorAll('.choice').forEach(c=>{
+            c.classList.toggle('disabled', !!yes);
+            c.disabled = !!yes;
+         });
+      } else { 
+        // Jika 'player' bukan 'p1' atau 'p2' (misal: null), kunci keduanya
+        ['p1', 'p2'].forEach(p => setChoicesDisabled(p, yes));
+      }
+    }
+
+    // --- PERUBAHAN 2: Logika Modal (untuk salah / waktu habis) ---
+    function showWrongModal(isTimeout) {
+      if (isTimeout) {
+        play('bad'); // Mainkan suara "salah"
+      }
+      roundEnding = true; 
+      clearInterval(timer); // Hentikan timer
+      
+      // Beri animasi getar ke kedua panel
+      p1El.classList.add('flash-bad');
+      if (GAME_MODE === 'duo') p2El.classList.add('flash-bad');
+      
+      // Kunci semua pilihan (jika belum)
+      setChoicesDisabled(null, true);
+
+      // Tampilkan modal "jawaban benar" pada KEDUA panel
+      const text = `${current.kana} = ${current.romaji}`;
+      p1WrongText.textContent = text;
+      
+      if (GAME_MODE === 'duo') p2WrongText.textContent = text;
+      
+      if (current.meaning) {
+        p1WrongMeaning.textContent = `Artinya: ${current.meaning}`;
+        p1WrongMeaning.style.display = 'block';
+        if (GAME_MODE === 'duo') {
+          p2WrongMeaning.textContent = `Artinya: ${current.meaning}`;
+          p2WrongMeaning.style.display = 'block';
+        }
+      } else {
+        p1WrongMeaning.style.display = 'none';
+        p2WrongMeaning.style.display = 'none';
+      }
+
+      p1Wrong.classList.add('show');
+      if (GAME_MODE === 'duo') p2Wrong.classList.add('show');
+
+      // Lanjut ronde setelah jeda
+      setTimeout(()=>{
+        p1Wrong.classList.remove('show');
+        if (GAME_MODE === 'duo') p2Wrong.classList.remove('show');
+        nextRound();
+      }, isTimeout ? 1000 : 1200); // Jeda 1.2 detik
+    }
+
+
+    // --- PERUBAHAN 1: Logika Soal Baru (3 Mode) ---
+    function newQuestion(){
+      roundEnding = false;
+      
+      // Reset tampilan furigana dan arti
+      p1Q_furi.style.display = 'none';
+      p1WrongMeaning.style.display = 'none';
+      if (GAME_MODE === 'duo') {
+        p2Q_furi.style.display = 'none';
+        p2WrongMeaning.style.display = 'none';
+      }
+      
+      let kana, romaji, options, meaning = null, furigana = null;
+
+      // Logika terpadu untuk semua mode
+      const item = currentPool[randInt(currentPool.length)];
+      kana = item.k;
+      romaji = item.r;
+      furigana = item.h || null; // Ambil furigana jika ada
+      meaning = item.m || null; // Ambil arti jika ada
+      
+      // --- PERUBAHAN: Tentukan pool opsi berdasarkan mode ---
+      let romajiPoolForOptions;
+      if (currentMode === 'hiragana') {
+          romajiPoolForOptions = hiraganaRomajiPool;
+      } else if (currentMode === 'katakana') {
+          romajiPoolForOptions = katakanaRomajiPool;
+      } else if (currentMode === 'kanji') {
+          romajiPoolForOptions = kanjiRomajiPool;
+      } else {
+          // Fallback (seharusnya tidak terjadi, tapi aman)
+          romajiPoolForOptions = hiraganaRomajiPool; 
+      }
+      
+      options = sampleFour(romaji, romajiPoolForOptions); // Kirim list romaji-nya
+      
+      p1Q_main.textContent = kana;
+      if (GAME_MODE === 'duo') p2Q_main.textContent = kana;
+      
+      // Tampilkan furigana jika ada (dan jika beda dgn kanji)
+      if (furigana && furigana !== kana) {
+        p1Q_furi.textContent = furigana;
+        p1Q_furi.style.display = 'block';
+        if (GAME_MODE === 'duo') {
+          p2Q_furi.textContent = furigana;
+          p2Q_furi.style.display = 'block';
+        }
+      }
+
+      current = { kana, romaji, options, meaning, furigana };
+
+      renderChoices(p1Choices, 'p1');
+      if (GAME_MODE === 'duo') renderChoices(p2Choices, 'p2');
+      
+      // PERUBAHAN 2: Reset status kunci pemain
+      lockedPlayers = { p1:false, p2:false }; 
+      setChoicesDisabled(null, false); // Buka kunci kedua pemain
+      
+      // pastikan modal tersembunyi
+      p1Wrong.classList.remove('show');
+      if (GAME_MODE === 'duo') p2Wrong.classList.remove('show');
+    }
+
+    function startTimer(){
+      clearInterval(timer);
+      timeLeft = TIME_PER_ROUND;
+      timerBar.style.width = '100%';
+      timer = setInterval(()=>{
+        if (roundEnding) { 
+          clearInterval(timer);
+          return;
+        }
+        
+        timeLeft -= .1;
+        const w = Math.max(0, (timeLeft/TIME_PER_ROUND)*100);
+        timerBar.style.width = w + '%';
+        
+        if(timeLeft <= 0){
+          clearInterval(timer);
+          showWrongModal(true); // Panggil modal (waktu habis)
+        }
+      }, 100);
+    }
+
+    function updateScores(){
+      p1ScoreEl.textContent = scores.p1;
+      if (GAME_MODE === 'duo') p2ScoreEl.textContent = scores.p2;
+      
+      // --- PERUBAHAN: Gunakan CURRENT_MAX_POINTS ---
+      if(scores.p1 >= CURRENT_MAX_POINTS || scores.p2 >= CURRENT_MAX_POINTS){
+        if (roundEnding) return;
+        roundEnding = true;
+        endGame();
+      }
+    }
+
+    // --- PERUBAHAN 2: Logika "onChoose" (Mode Bertarung) ---
+    function onChoose(player, btn, value){
+      // Jangan lakukan apa-apa jika pemain ini sudah terkunci, atau ronde sudah berakhir
+      // Atau jika mode solo dan P2 yg klik (meski P2 disembunyikan)
+      if(lockedPlayers[player] || roundEnding || (GAME_MODE === 'solo' && player === 'p2')) return;
+
+      const correct = value.trim().toLowerCase() === current.romaji.toLowerCase();
+      const panel = player==='p1'? p1El : p2El;
+
+      if(correct){
+        // --- JAWABAN BENAR ---
+        roundEnding = true;
+        clearInterval(timer); 
+        play('ok');
+        btn.classList.add('correct');
+        panel.classList.add('flash-ok');
+        scores[player] += POINT_CORRECT;
+        
+        setChoicesDisabled(null, true); // Kunci kedua pemain
+        
+        updateScores(); // Cek skor (dan cek kemenangan)
+        
+        // Cek jika game BELUM berakhir (penting untuk mode solo)
+        if (scores.p1 < CURRENT_MAX_POINTS && scores.p2 < CURRENT_MAX_POINTS) {
+          setTimeout(nextRound, 300);
+        }
+      }else{
+        // --- JAWABAN SALAH ---
+        lockedPlayers[player] = true; // Kunci pemain ini
+        play('bad');
+        btn.classList.add('wrong');
+        // Jangan flash panel dulu, ronde belum berakhir
+        
+        if(ALLOW_NEGATIVE || scores[player] > 0){
+          scores[player] += POINT_WRONG;
+          if(scores[player] < 0) scores[player] = 0;
+        }
+        updateScores(); // Perbarui skor
+
+        setChoicesDisabled(player, true); // Kunci HANYA pemain ini
+
+        // Cek apakah pemain lain juga sudah terkunci (salah)
+        const otherPlayer = (player === 'p1' ? 'p2' : 'p1');
+        
+        // Jika mode solo, pemain salah = ronde berakhir
+        if (GAME_MODE === 'solo' || lockedPlayers[otherPlayer]) {
+          // Jika ya, berarti kedua pemain sudah salah. Akhiri ronde.
+          showWrongModal(false); // Panggil modal (bukan karena timeout)
+        }
+        // else: (Hanya terjadi di mode Duo) Jika pemain lain belum terkunci, biarkan ronde berlanjut
+      }
+    }
+
+    function nextRound(){
+      // --- PERUBAHAN: Cek dengan CURRENT_MAX_POINTS ---
+      if(scores.p1 >= CURRENT_MAX_POINTS || scores.p2 >= CURRENT_MAX_POINTS) return; 
+      
+      round++;
+      roundInfo.textContent = 'Ronde ' + round;
+      newQuestion();
+      startTimer();
+      // Hapus animasi flash dari ronde sebelumnya
+      p1El.classList.remove('flash-ok', 'flash-bad');
+      if (GAME_MODE === 'duo') p2El.classList.remove('flash-ok', 'flash-bad');
+    }
+
+    // --- PERUBAHAN JS: Logika endGame() baru ---
+    // Fungsi ini sekarang HANYA akan terpanggil dalam mode DUO
+    function endGame(){
+      clearInterval(timer);
+      const p1n = (document.getElementById('p1Name').textContent || 'Player 1').trim();
+      const p2n = (p2NameEl.textContent || 'Player 2').trim();
+      
+      let winner, scoreString;
+      
+      // Tentukan pemenang dan string skor
+      if (scores.p1 >= CURRENT_MAX_POINTS) {
+        winner = `${p1n} Menang!`;
+        scoreString = `${scores.p1} - ${scores.p2}`;
+      } else {
+        winner = `${p2n} Menang!`;
+        scoreString = `${scores.p2} - ${scores.p1}`;
+      }
+      
+      // Isi modal pemenang
+      winnerTitle.textContent = winner;
+      winnerInfo.textContent = `Skor akhir: ${scoreString}`;
+      
+      // Tampilkan modal pemenang
+      winnerModal.classList.add('show');
+    }
+
+    function resetGame(){
+      scores = { p1:0, p2:0 }; round = 1; updateScores();
+      roundInfo.textContent = 'Ronde 1';
+      newQuestion(); startTimer();
+    }
+    
+    // --- PERUBAHAN 1: Fungsi Navigasi (Update pool) ---
+    function startGame(mode) {
+      currentMode = mode;
+      modeText.textContent = mode; 
+      
+      // Set data pool berdasarkan mode
+      if (mode === 'hiragana') {
+        currentPool = poolHiragana;
+      } else if (mode === 'katakana') {
+        currentPool = poolKatakana;
+      } else if (mode === 'kanji') {
+        currentPool = poolKanji;
+      }
+      
+      // --- PERUBAHAN: Set aturan main berdasarkan GAME_MODE ---
+      if (GAME_MODE === 'solo') {
+        CURRENT_MAX_POINTS = Infinity;
+        gameScreen.dataset.gameMode = 'solo';
+        maxPill.textContent = '∞';
+        p2NameEl.style.display = 'none'; // Sembunyikan input nama P2
+      } else { // duo
+        CURRENT_MAX_POINTS = 25;
+        gameScreen.dataset.gameMode = 'duo';
+        maxPill.textContent = '25';
+        p2NameEl.style.display = 'block'; // Tampilkan input nama P2
+      }
+      
+      menuScreen.style.display = 'none';
+      gameScreen.style.display = 'flex';
+      
+      resetGame();
+    }
+    
+    // --- PERUBAHAN JS: backToMenu() juga harus menyembunyikan modal pemenang ---
+    function backToMenu() {
+      clearInterval(timer); 
+      gameScreen.style.display = 'none';
+      menuScreen.style.display = 'flex'; // Kembali ke menu KANA
+      winnerModal.classList.remove('show'); // Sembunyikan modal jika terbuka
+      
+      scores = { p1:0, p2:0 }; round = 1;
+      updateScores();
+      roundInfo.textContent = 'Ronde 1';
+    }
+    
+    // --- PERUBAHAN JS: Navigasi Menu Player ---
+    function backToPlayerModeMenu() {
+      menuScreen.style.display = 'none';
+      playerModeScreen.style.display = 'flex';
+    }
+
+    // Event Listeners (Menu Player)
+    btnSolo.onclick = () => {
+      GAME_MODE = 'solo';
+      playerModeScreen.style.display = 'none';
+      menuScreen.style.display = 'flex';
+    };
+    btnDuo.onclick = () => {
+      GAME_MODE = 'duo';
+      playerModeScreen.style.display = 'none';
+      menuScreen.style.display = 'flex';
+    };
+    
+    // Event Listeners (Menu Kana)
+    btnHiragana.onclick = () => startGame('hiragana');
+    btnKatakana.onclick = () => startGame('katakana');
+    btnKanji.onclick = () => startGame('kanji');
+    menuBtn.onclick = backToMenu; // Tombol "Kembali" di dalam game
+    menuBtnBackToPlayerMode.onclick = backToPlayerModeMenu; // Tombol "Kembali" di menu kana
+    
+    
+    // --- PERUBAHAN JS: Event listener untuk tombol 'Main Lagi' ---
+    winnerBtn.onclick = () => {
+      winnerModal.classList.remove('show');
+      resetGame();
+    };
+    
+    // Controls
+    resetBtn.onclick = resetGame;
+    muteBtn.onclick  = ()=>{ muted = !muted; muteBtn.textContent = muted ? '🔇' : '🔊'; };
+
+    // Game tidak dimulai otomatis
+  </script>
+</body>
+</html>
+
